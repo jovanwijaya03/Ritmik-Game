@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rhythm Circle - Mekanik Slider Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #1e293b 0%, #0f172a 100%);
+        }
+
+        .hit-circle, .slider-end {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 4px solid #38bdf8;
+            transform: translate(-50%, -50%);
+            z-index: 12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
+
+        .slider-end {
+            border-color: rgba(56, 189, 248, 0.6);
+            z-index: 10;
+        }
+
+        .slider-ball {
+            position: absolute;
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(240, 171, 252, 0.8) 0%, rgba(192, 38, 211, 0.4) 100%);
+            border: 4px solid #f0abfc;
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            pointer-events: none;
+            box-shadow: 0 0 25px #f0abfc;
+        }
+
+        .slider-path {
+            position: absolute;
+            height: 64px;
+            background: rgba(56, 189, 248, 0.2);
+            border: 3px solid rgba(56, 189, 248, 0.4);
+            border-radius: 40px;
+            transform-origin: left center;
+            z-index: 5;
+            pointer-events: none;
+            box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.3);
+        }
+
+        .approach-circle {
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.7);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .feedback-text {
+            position: absolute;
+            font-weight: 900;
+            font-size: 32px;
+            pointer-events: none;
+            animation: fadeUp 0.6s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+            z-index: 50;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        @keyframes fadeUp {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) translateY(-60px) scale(1); }
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #combo-display {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            font-size: 56px;
+            font-weight: 900;
+            font-style: italic;
+            color: #f0abfc;
+            text-shadow: 4px 4px 0px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        .menu-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.98);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .btn-start {
+            background: linear-gradient(45deg, #0ea5e9, #8b5cf6);
+            padding: 1rem 4rem;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        .btn-start:hover { transform: scale(1.05); filter: brightness(1.1); }
+
+        #timer-bar-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.05);
+        }
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background: #38bdf8;
+            transition: width 0.1s linear;
+        }
+
+        .key-box {
+            border: 2px solid rgba(255,255,255,0.3);
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-weight: 900;
+            transition: background 0.1s;
+        }
+        .key-active { background: #38bdf8; border-color: white; color: #0f172a; transform: translateY(2px); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="pause-btn" class="hidden absolute top-6 right-6 z-[150] cursor-pointer bg-white/10 p-3 rounded-full hover:bg-white/20" onclick="togglePause()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="white"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </div>
+
+        <div id="ui-layer">
+            <div class="text-3xl font-black italic tracking-tighter">SKOR <span id="score" class="text-sky-400 ml-2">0</span></div>
+            <div class="text-sm opacity-60 font-bold uppercase tracking-widest mt-1">Akurasi: <span id="accuracy">100</span>%</div>
+            <div class="text-xs font-black px-2 py-1 bg-sky-500/20 text-sky-400 rounded mt-2 inline-block border border-sky-500/30" id="current-diff-label">MODE: EASY</div>
+        </div>
+
+        <div id="key-hints" class="absolute bottom-6 left-6 flex items-center gap-3 opacity-80">
+            <div class="key-box" id="key-z">Z</div>
+            <div class="key-box" id="key-x">X</div>
+        </div>
+
+        <div id="combo-display"></div>
+        <div id="timer-bar-container"><div id="timer-bar"></div></div>
+
+        <div id="menu" class="menu-overlay">
+            <h1 class="text-7xl font-black mb-2 italic tracking-tighter text-center">RHYTHM<span class="text-sky-400">CIRCLE</span></h1>
+            <p class="mb-10 text-slate-400 font-medium text-center">Ikuti slider meskipun telat klik kepala!</p>
+            <div class="flex flex-wrap justify-center gap-3 mb-8 max-w-md">
+                <button class="difficulty-btn px-6 py-3 bg-emerald-600 rounded-lg font-bold" onclick="setDifficulty('easy')">EASY</button>
+                <button class="difficulty-btn px-6 py-3 bg-amber-500 rounded-lg font-bold" onclick="setDifficulty('medium')">NORMAL</button>
+                <button class="difficulty-btn px-6 py-3 bg-rose-600 rounded-lg font-bold" onclick="setDifficulty('hard')">HARD</button>
+            </div>
+            <button class="btn-start" onclick="startGame()">MULAI GAME</button>
+        </div>
+
+        <div id="pause-menu" class="menu-overlay hidden">
+            <h2 class="text-6xl font-black mb-10 italic text-sky-400">PAUSED</h2>
+            <button class="btn-start" onclick="togglePause()">LANJUTKAN</button>
+        </div>
+
+        <div id="game-over" class="menu-overlay hidden">
+            <h2 class="text-5xl font-black mb-6 text-sky-400 italic text-center">PERMAINAN SELESAI</h2>
+            <div class="bg-white/5 p-8 rounded-2xl border border-white/10 w-80 text-center">
+                <div class="text-4xl font-black mb-6" id="final-score">0</div>
+                <div class="flex justify-between mb-2"><span>Combo Maks</span><span id="max-combo" class="text-sky-400 font-bold">0</span></div>
+                <div class="flex justify-between"><span>Akurasi</span><span class="text-sky-400 font-bold"><span id="final-acc">0</span>%</span></div>
+            </div>
+            <button class="btn-start !mt-10" onclick="startGame()">MAIN LAGI</button>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const scoreEl = document.getElementById('score');
+        const accuracyEl = document.getElementById('accuracy');
+        const comboEl = document.getElementById('combo-display');
+        const timerBar = document.getElementById('timer-bar');
+        
+        let score = 0, hits = 0, totalSpawned = 0, combo = 0, maxCombo = 0;
+        let isGameRunning = false, isPaused = false;
+        let gameTimer = null, timeLeft = 45000;
+        let mouseX = 0, mouseY = 0, isPressing = false;
+        let activeObjects = [];
+        
+        const difficulties = {
+            easy: { duration: 1500, spawnRate: 1600, label: 'EASY' },
+            medium: { duration: 1100, spawnRate: 1100, label: 'NORMAL' },
+            hard: { duration: 800, spawnRate: 750, label: 'HARD' }
+        };
+        let currentDifficulty = 'easy';
+        const SAFE_PADDING = 100;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, vol = 0.1) {
+            if (isPaused) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function setDifficulty(level) {
+            currentDifficulty = level;
+            document.getElementById('current-diff-label').innerText = `MODE: ${difficulties[level].label}`;
+        }
+
+        function createObject() {
+            if (!isGameRunning || isPaused) return;
+            const activeSlider = activeObjects.find(obj => obj.type === 'slider' && obj.state !== 'finished');
+            if (activeSlider) return;
+            Math.random() > 0.6 ? createSlider() : createHitCircle();
+        }
+
+        function createHitCircle() {
+            totalSpawned++;
+            const x = Math.random() * (window.innerWidth - SAFE_PADDING * 2) + SAFE_PADDING;
+            const y = Math.random() * (window.innerHeight - SAFE_PADDING * 2) + SAFE_PADDING;
+            const duration = difficulties[currentDifficulty].duration;
+
+            const circle = document.createElement('div');
+            circle.className = 'hit-circle';
+            circle.style.left = `${x}px`; circle.style.top = `${y}px`;
+            
+            const approach = document.createElement('div');
+            approach.className = 'approach-circle';
+            approach.style.left = `${x}px`; approach.style.top = `${y}px`;
+
+            container.appendChild(approach); container.appendChild(circle);
+
+            const obj = { type: 'circle', x, y, animStartTime: null, duration, element: circle, approach };
+            activeObjects.push(obj);
+
+            const animate = (timestamp) => {
+                if (isPaused) { requestAnimationFrame(animate); return; }
+                if (!obj.animStartTime) obj.animStartTime = timestamp;
+                const progress = timestamp - obj.animStartTime;
+                const ratio = Math.max(0, 1 - progress / duration);
+                
+                approach.style.width = `${80 + (160 * ratio)}px`;
+                approach.style.height = `${80 + (160 * ratio)}px`;
+
+                if (progress < duration && activeObjects.includes(obj)) {
+                    requestAnimationFrame(animate);
+                } else if (activeObjects.includes(obj)) {
+                    handleHit(obj, 0); // Miss if not clicked
+                }
+            };
+            requestAnimationFrame(animate);
+        }
+
+        function createSlider() {
+            totalSpawned++;
+            const length = 200 + Math.random() * 200;
+            const angle = Math.random() * Math.PI * 2;
+            const dx = Math.cos(angle) * length, dy = Math.sin(angle) * length;
+
+            const minX = Math.max(SAFE_PADDING, SAFE_PADDING - dx);
+            const maxX = Math.min(window.innerWidth - SAFE_PADDING, window.innerWidth - SAFE_PADDING - dx);
+            const minY = Math.max(SAFE_PADDING, SAFE_PADDING - dy);
+            const maxY = Math.min(window.innerHeight - SAFE_PADDING, window.innerHeight - SAFE_PADDING - dy);
+
+            const x1 = Math.random() * (maxX - minX) + minX;
+            const y1 = Math.random() * (maxY - minY) + minY;
+            const x2 = x1 + dx, y2 = y1 + dy;
+            
+            const duration = difficulties[currentDifficulty].duration;
+            const travelDuration = 1500; 
+
+            const path = document.createElement('div');
+            path.className = 'slider-path';
+            path.style.left = `${x1}px`; path.style.top = `${y1}px`;
+            path.style.width = `${length}px`; path.style.transform = `rotate(${angle}rad)`;
+
+            const head = document.createElement('div');
+            head.className = 'hit-circle';
+            head.style.left = `${x1}px`; head.style.top = `${y1}px`;
+            head.innerHTML = `<span class="opacity-30 font-bold">S</span>`;
+
+            const end = document.createElement('div');
+            end.className = 'slider-end';
+            end.style.left = `${x2}px`; end.style.top = `${y2}px`;
+
+            const ball = document.createElement('div');
+            ball.className = 'slider-ball hidden';
+            ball.style.left = `${x1}px`; ball.style.top = `${y1}px`;
+
+            const approach = document.createElement('div');
+            approach.className = 'approach-circle';
+            approach.style.left = `${x1}px`; approach.style.top = `${y1}px`;
+
+            [path, end, head, ball, approach].forEach(el => container.appendChild(el));
+
+            const obj = { 
+                type: 'slider', x1, y1, x2, y2, head, ball, path, end, approach,
+                duration, travelDuration, animStartTime: null, 
+                state: 'waiting', tracking: true 
+            };
+            activeObjects.push(obj);
+
+            const animate = (timestamp) => {
+                if (isPaused) { requestAnimationFrame(animate); return; }
+                if (!obj.animStartTime) obj.animStartTime = timestamp;
+                const elapsed = timestamp - obj.animStartTime;
+
+                if (obj.state === 'waiting') {
+                    const ratio = Math.max(0, 1 - elapsed / duration);
+                    approach.style.width = `${80 + (160 * ratio)}px`;
+                    approach.style.height = `${80 + (160 * ratio)}px`;
+                    
+                    if (elapsed >= duration) {
+                        obj.state = 'traveling';
+                        obj.travelStartTime = timestamp;
+                        ball.classList.remove('hidden');
+                        approach.remove();
+                        head.style.opacity = "0.4";
+                    }
+                } else if (obj.state === 'traveling') {
+                    const tElapsed = timestamp - obj.travelStartTime;
+                    const tRatio = Math.min(1, tElapsed / travelDuration);
+                    const curX = x1 + (x2 - x1) * tRatio;
+                    const curY = y1 + (y2 - y1) * tRatio;
+                    ball.style.left = `${curX}px`; ball.style.top = `${curY}px`;
+
+                    // Pengecekan Tracking: Harus menekan tombol DAN kursor di dalam bola
+                    const dist = Math.hypot(curX - mouseX, curY - mouseY);
+                    if (dist > 80 || !isPressing) {
+                        obj.tracking = false; // Jika sekalinya lepas, tracking dianggap gagal sebagian
+                        ball.style.borderColor = "#ef4444";
+                    } else {
+                        // Jika pemain mengikuti dengan benar, warna kembali normal
+                        ball.style.borderColor = "#f0abfc";
+                    }
+
+                    if (tRatio >= 1) {
+                        obj.state = 'finished';
+                        // Jika pemain mengikuti slider dengan benar (tracking tetap true), skor 300
+                        // Meskipun kepala slider tidak diklik tepat waktu!
+                        handleHit(obj, obj.tracking ? 300 : 0);
+                        return;
+                    }
+                }
+                if (activeObjects.includes(obj)) requestAnimationFrame(animate);
+            };
+            requestAnimationFrame(animate);
+        }
+
+        function handleHit(obj, points) {
+            const idx = activeObjects.indexOf(obj);
+            if (idx === -1) return;
+
+            const px = obj.x || obj.x1, py = obj.y || obj.y1;
+
+            if (points > 0) {
+                score += points; hits++; combo++;
+                maxCombo = Math.max(combo, maxCombo);
+                playSound(points === 300 ? 523 : 392); 
+                showFeedback(points, px, py);
+            } else {
+                combo = 0;
+                playSound(150);
+                showFeedback('MISS', px, py);
+            }
+
+            updateUI();
+            [obj.element, obj.approach, obj.head, obj.ball, obj.path, obj.end].forEach(el => el?.remove());
+            activeObjects.splice(idx, 1);
+        }
+
+        function showFeedback(val, x, y) {
+            const fb = document.createElement('div');
+            fb.className = 'feedback-text';
+            fb.style.left = `${x}px`; fb.style.top = `${y}px`;
+            fb.innerText = val === 300 ? '300' : (val === 100 ? '100' : 'MISS');
+            fb.style.color = val === 300 ? '#38bdf8' : (val === 100 ? '#fbbf24' : '#f87171');
+            container.appendChild(fb);
+            setTimeout(() => fb.remove(), 600);
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score.toLocaleString();
+            accuracyEl.innerText = totalSpawned > 0 ? Math.round((hits / totalSpawned) * 100) : 100;
+            comboEl.innerText = combo > 1 ? `${combo}x` : '';
+        }
+
+        function togglePause() {
+            if (!isGameRunning) return;
+            isPaused = !isPaused;
+            document.getElementById('pause-menu').classList.toggle('hidden', !isPaused);
+        }
+
+        function startGame() {
+            score = 0; hits = 0; totalSpawned = 0; combo = 0; maxCombo = 0; timeLeft = 45000;
+            isGameRunning = true; isPaused = false; activeObjects = [];
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('game-over').classList.add('hidden');
+            document.getElementById('pause-btn').classList.remove('hidden');
+            updateUI();
+            
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                if (!isPaused) {
+                    timeLeft -= 50;
+                    timerBar.style.width = `${(timeLeft / 45000) * 100}%`;
+                    if (timeLeft <= 0) endGame();
+                }
+            }, 50);
+
+            const loop = () => {
+                if (!isGameRunning) return;
+                if (!isPaused) createObject();
+                setTimeout(loop, Math.max(400, difficulties[currentDifficulty].spawnRate - (hits * 0.5)));
+            };
+            loop();
+        }
+
+        function endGame() {
+            isGameRunning = false; clearInterval(gameTimer);
+            document.getElementById('final-score').innerText = score.toLocaleString();
+            document.getElementById('max-combo').innerText = maxCombo;
+            document.getElementById('final-acc').innerText = accuracyEl.innerText;
+            document.getElementById('game-over').classList.remove('hidden');
+            document.getElementById('pause-btn').classList.add('hidden');
+        }
+
+        window.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+        const onInputDown = (key) => {
+            isPressing = true;
+            if (key) document.getElementById(`key-${key}`)?.classList.add('key-active');
+            
+            const target = activeObjects.find(o => {
+                const ox = o.x || o.x1, oy = o.y || o.y1;
+                return Math.hypot(ox - mouseX, oy - mouseY) < 80;
+            });
+
+            if (target && target.type === 'circle') {
+                const elapsed = performance.now() - target.animStartTime;
+                const diff = Math.abs(elapsed - target.duration);
+                handleHit(target, diff < 200 ? 300 : 100);
+            } else if (target && target.type === 'slider' && target.state === 'waiting') {
+                // Memberikan visual feedback jika kepala slider diklik tepat waktu
+                target.head.style.borderColor = "#f0abfc";
+                playSound(600, 0.05);
+            }
+        };
+
+        const onInputUp = (key) => {
+            if (key) document.getElementById(`key-${key}`)?.classList.remove('key-active');
+            // Check if any key is still pressed (for stream technique)
+            const z = document.getElementById('key-z').classList.contains('key-active');
+            const x = document.getElementById('key-x').classList.contains('key-active');
+            if (!z && !x) isPressing = false;
+        };
+
+        window.addEventListener('keydown', e => { 
+            if (e.repeat) return;
+            const k = e.key.toLowerCase();
+            if (k === 'z' || k === 'x') onInputDown(k);
+            if (e.key === 'Escape') togglePause();
+        });
+        window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'z' || k === 'x') onInputUp(k); });
+        window.addEventListener('mousedown', e => { if (e.button === 0) onInputDown(); });
+        window.addEventListener('mouseup', e => { if (e.button === 0) onInputUp(); });
+
+    </script>
+</body>
+</html>
